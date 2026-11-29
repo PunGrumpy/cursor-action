@@ -10,6 +10,9 @@ import { parseArgs } from "node:util";
 const OUTPUT_ENTRY =
   /^(?<name>[\w-]+)<<(?<delimiter>\S+)\n(?<value>[\s\S]*?)\n\k<delimiter>$/gmu;
 
+/** Longest delay Node's timers accept. A longer one fires after 1 ms. */
+const MAX_TIMER_MS = 2_147_483_647;
+
 const { values } = parseArgs({
   options: {
     "kill-after": { default: "60", type: "string" },
@@ -18,6 +21,13 @@ const { values } = parseArgs({
     timeout: { default: "1", type: "string" },
   },
 });
+
+const killAfterMs = Number(values["kill-after"]) * 1000;
+if (!(killAfterMs > 0 && killAfterMs <= MAX_TIMER_MS)) {
+  throw new Error(
+    `Invalid --kill-after value: '${values["kill-after"]}'. Give a positive number of seconds, at most ${Math.floor(MAX_TIMER_MS / 1000)}.`
+  );
+}
 
 const repoRoot = path.resolve(import.meta.dirname, "../../../..");
 const evidenceDir = path.resolve(
@@ -74,13 +84,10 @@ const child = spawn(
 );
 
 let killed = false;
-const killTimer = setTimeout(
-  () => {
-    killed = true;
-    child.kill("SIGKILL");
-  },
-  Number(values["kill-after"]) * 1000
-);
+const killTimer = setTimeout(() => {
+  killed = true;
+  child.kill("SIGKILL");
+}, killAfterMs);
 
 let log = "";
 child.stdout.on("data", (chunk) => {
