@@ -1,6 +1,7 @@
+import { EOL } from "node:os";
 import { endGroup, getInput, info, setFailed, setOutput, setSecret, startGroup, summary, warning } from "@actions/core";
 import path from "node:path";
-import { setTimeout } from "node:timers/promises";
+import { setTimeout as setTimeout$1 } from "node:timers/promises";
 import { Agent, Cursor } from "@cursor/sdk";
 //#region src/model.ts
 const USAGE = "Use <id> or <id>[<param>=<value>,...], for example grok-4.7[reasoning_effort=medium].";
@@ -306,7 +307,7 @@ const extractErrorMessage = (error) => {
 const withTimeout = async (promise, ms) => {
 	const controller = new AbortController();
 	try {
-		return await Promise.race([promise, setTimeout(ms, void 0, { signal: controller.signal })]);
+		return await Promise.race([promise, setTimeout$1(ms, void 0, { signal: controller.signal })]);
 	} finally {
 		controller.abort();
 	}
@@ -448,6 +449,8 @@ const runAgent = async (inputs, options = {}) => {
 };
 //#endregion
 //#region src/index.ts
+/** How long a finished action may keep the process alive before it is ended. */
+const EXIT_GRACE_MS = 5e3;
 const run = async () => {
 	try {
 		const inputs = getInputs();
@@ -462,6 +465,20 @@ const run = async () => {
 		else setFailed(String(error));
 	}
 };
-run();
+/**
+* A handle the SDK never closed, such as a request nobody aborted, keeps Node
+* alive after the outputs are written, and the step with it. The timer is
+* unreferenced, so a process that exits on its own is not delayed.
+*/
+const endLingeringProcess = () => {
+	setTimeout(() => {
+		process.stdout.write(`The action finished ${EXIT_GRACE_MS}ms ago but the process is still alive. Ending it.${EOL}`, () => process.exit());
+	}, EXIT_GRACE_MS).unref();
+};
+const main = async () => {
+	await run();
+	endLingeringProcess();
+};
+main();
 //#endregion
 export { run };

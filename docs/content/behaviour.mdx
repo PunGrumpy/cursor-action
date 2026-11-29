@@ -12,6 +12,7 @@ description: What the action does at runtime and how it reports results.
 5. Streamed text is collected, then replaced by the final run result when the SDK provides one. `summary` is that text verbatim, with surrounding whitespace trimmed; a JSON-shaped answer is not unwrapped.
 6. A job summary is written with the status, exit code, agent response, duration, token usage, and any stderr or diagnostics.
 7. The agent is released (`Symbol.asyncDispose`), which shuts down the local executor the SDK started for the run.
+8. The action ends its own process. If the SDK leaves something running after the outputs are written, the step still finishes about five seconds later.
 
 ## Timeouts and failures
 

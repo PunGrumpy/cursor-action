@@ -41,6 +41,7 @@ node .agents/skills/verify-cursor-action/scripts/drive.mjs --scenario <name> [--
 | Scenario | Stubbed run |
 | --- | --- |
 | `finished` | Streams `stub answer` and finishes. |
+| `lingering-handle` | Finishes like `finished`, and leaves a timer running the way an SDK socket that was never closed would. |
 | `tool-calls` | Streams a running and a completed `read` call, then a `grep` call whose pattern holds a workflow command, and finishes. |
 | `cancels` | Never finishes on its own and stops as soon as `cancel()` is called. |
 | `ignores-cancel` | `cancel()` resolves, but the stream and `wait()` never end. |
@@ -55,7 +56,7 @@ The action's real defaults apply: a 10 s cancel grace period and a 15 s dispose 
 node .agents/skills/verify-cursor-action/scripts/check.mjs
 ```
 
-It drives `finished`, `tool-calls`, `cancels`, `model-error` and `hung-cancel`, and compares each result with what a workflow author relies on: the exit code, the step outputs, the SDK calls in order, and lines the log must or must not hold. It prints `ok` or `FAIL` per scenario and exits `1` on any `FAIL`. It takes about fourteen seconds, eleven of them in `hung-cancel`.
+It drives `finished`, `lingering-handle`, `tool-calls`, `cancels`, `model-error` and `hung-cancel`, and compares each result with what a workflow author relies on: the exit code, the step outputs, the SDK calls in order, and lines the log must or must not hold. It prints `ok` or `FAIL` per scenario and exits `1` on any `FAIL`. It takes about twenty seconds, eleven of them in `hung-cancel`.
 
 When you add a scenario to `sdk-stub.mjs`, add its expectations to `CASES` in `check.mjs`.
 
