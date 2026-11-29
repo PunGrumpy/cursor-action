@@ -41,6 +41,7 @@ node .agents/skills/verify-cursor-action/scripts/drive.mjs --scenario <name> [--
 | Scenario | Stubbed run |
 | --- | --- |
 | `finished` | Streams `stub answer` and finishes. |
+| `tool-calls` | Streams a running and a completed `read` call, then a `grep` call whose pattern holds a workflow command, and finishes. |
 | `cancels` | Never finishes on its own and stops as soon as `cancel()` is called. |
 | `ignores-cancel` | `cancel()` resolves, but the stream and `wait()` never end. |
 | `hung-cancel` | `cancel()`, the stream, and `wait()` all never settle. |

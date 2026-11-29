@@ -32,8 +32,8 @@ const answerEvent = {
   type: "assistant",
 };
 
-const finishedRun = () => {
-  const events = [answerEvent];
+const finishedRun = (stream = [answerEvent]) => {
+  const events = [...stream];
   return {
     cancel: () => Promise.resolve(record("cancel")),
     stream: () =>
@@ -54,6 +54,21 @@ const finishedRun = () => {
       }),
   };
 };
+
+const toolCall = (name, args, status = "completed") => ({
+  args,
+  call_id: `call-${name}`,
+  name,
+  status,
+  type: "tool_call",
+});
+
+const toolCallEvents = [
+  toolCall("read", { path: "src/in" }, "running"),
+  toolCall("read", { path: "src/index.ts" }),
+  toolCall("grep", { pattern: "##[error]stub" }),
+  answerEvent,
+];
 
 const cancellableRun = () => {
   const stopped = Promise.withResolvers();
@@ -91,6 +106,7 @@ const runs = {
   finished: finishedRun,
   "hung-cancel": () => unresponsiveRun(pending),
   "ignores-cancel": () => unresponsiveRun(() => Promise.resolve()),
+  "tool-calls": () => finishedRun(toolCallEvents),
 };
 
 const createAgent = () => {
