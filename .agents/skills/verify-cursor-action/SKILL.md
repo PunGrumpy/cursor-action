@@ -33,10 +33,10 @@ test -d node_modules/@actions/core && echo deps-ok
 ## Drive
 
 ```sh
-node .agents/skills/verify-cursor-action/scripts/drive.mjs --scenario <name> [--timeout <seconds>] [--model <id>]
+node .agents/skills/verify-cursor-action/scripts/drive.mjs --scenario <name> [--timeout <seconds>] [--model <id>] [--kill-after <seconds>]
 ```
 
-`--timeout` defaults to `1` and `--model` to `stub-model`. The script prints `result.json` to stdout. `scenario` picks how the stubbed run behaves.
+`--timeout` defaults to `1` and `--model` to `stub-model`. `--kill-after` defaults to `60`. A drive whose action is still alive after that many seconds kills it and reports `killed: true`. The script prints `result.json` to stdout. `scenario` picks how the stubbed run behaves.
 
 | Scenario | Stubbed run |
 | --- | --- |
@@ -48,6 +48,16 @@ node .agents/skills/verify-cursor-action/scripts/drive.mjs --scenario <name> [--
 | `model-error` | `Agent.create` rejects with a model error. The catalog lists `stub-model`. |
 
 The action's real defaults apply: a 10 s cancel grace period and a 15 s dispose limit. A timeout scenario therefore takes about `timeout + 10` seconds.
+
+## Check
+
+```sh
+node .agents/skills/verify-cursor-action/scripts/check.mjs
+```
+
+It drives `finished`, `tool-calls`, `cancels`, `model-error` and `hung-cancel`, and compares each result with what a workflow author relies on: the exit code, the step outputs, the SDK calls in order, and lines the log must or must not hold. It prints `ok` or `FAIL` per scenario and exits `1` on any `FAIL`. It takes about fourteen seconds, eleven of them in `hung-cancel`.
+
+When you add a scenario to `sdk-stub.mjs`, add its expectations to `CASES` in `check.mjs`.
 
 ## Evidence
 
