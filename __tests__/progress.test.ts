@@ -91,6 +91,26 @@ describe("toolCallLine", () => {
     );
   });
 
+  it("breaks a legacy workflow command inside an argument", () => {
+    expect(toolCallLine(toolCall("grep", { pattern: "##[error]boom" }))).toBe(
+      "grep ## [error]boom"
+    );
+  });
+
+  it("breaks every legacy command prefix in the line", () => {
+    const command = "echo '##[add-mask]a' '###[warning]b'";
+    expect(toolCallLine(toolCall("shell", { command }))).toBe(
+      "shell echo '## [add-mask]a' '### [warning]b'"
+    );
+  });
+
+  it.each([
+    ["::error::boom", ": :error::boom"],
+    ["  ::warning::boom", "  : :warning::boom"],
+  ])("keeps the line from starting with the command %s", (name, expected) => {
+    expect(toolCallLine(toolCall(name))).toBe(expected);
+  });
+
   it("ignores events that are not tool calls", () => {
     const event: SDKMessage = {
       agent_id: "agent-test",

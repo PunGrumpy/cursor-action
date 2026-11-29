@@ -253,6 +253,8 @@ const TARGET_FIELD = {
 };
 const MAX_TARGET_LENGTH = 160;
 const WHITESPACE = /\s+/gu;
+const LEGACY_COMMAND_PREFIX = "##[";
+const LEADING_COMMAND = /^(?<indent>\s*)::/u;
 const isStringArray = (value) => Array.isArray(value) && value.every((item) => typeof item === "string");
 const rawTarget = (name, args) => {
 	const field = TARGET_FIELD[name];
@@ -267,17 +269,23 @@ const targetOf = (name, args) => {
 };
 const reportsError = (result) => typeof result === "object" && result !== null && Reflect.get(result, "status") === "error";
 /**
+* The runner reads workflow commands from the step log: `::name::` at the
+* start of a line, and the older `##[name]` anywhere in one. The model picks
+* tool arguments, so a logged line must carry neither.
+*/
+const withoutWorkflowCommands = (line) => line.replaceAll(LEGACY_COMMAND_PREFIX, "## [").replace(LEADING_COMMAND, "$<indent>: :");
+/**
 * One log line per finished tool call. Running events are skipped because the
 * server can stream them while the model is still writing the arguments.
 */
 const toolCallLine = (event) => {
 	if (event.type !== "tool_call" || event.status === "running") return;
 	const failed = event.status === "error" || reportsError(event.result);
-	return [
+	return withoutWorkflowCommands([
 		event.name,
 		targetOf(event.name, event.args),
 		failed ? "failed" : ""
-	].filter((part) => part !== "").join(" ");
+	].filter((part) => part !== "").join(" "));
 };
 //#endregion
 //#region src/runner.ts

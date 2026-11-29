@@ -17,6 +17,8 @@ const TARGET_FIELD: Readonly<Record<string, string>> = {
 
 const MAX_TARGET_LENGTH = 160;
 const WHITESPACE = /\s+/gu;
+const LEGACY_COMMAND_PREFIX = "##[";
+const LEADING_COMMAND = /^(?<indent>\s*)::/u;
 
 const isStringArray = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((item) => typeof item === "string");
@@ -46,6 +48,16 @@ const reportsError = (result: unknown): boolean =>
   Reflect.get(result, "status") === "error";
 
 /**
+ * The runner reads workflow commands from the step log: `::name::` at the
+ * start of a line, and the older `##[name]` anywhere in one. The model picks
+ * tool arguments, so a logged line must carry neither.
+ */
+const withoutWorkflowCommands = (line: string): string =>
+  line
+    .replaceAll(LEGACY_COMMAND_PREFIX, "## [")
+    .replace(LEADING_COMMAND, "$<indent>: :");
+
+/**
  * One log line per finished tool call. Running events are skipped because the
  * server can stream them while the model is still writing the arguments.
  */
@@ -54,7 +66,9 @@ export const toolCallLine = (event: SDKMessage): string | undefined => {
     return undefined;
   }
   const failed = event.status === "error" || reportsError(event.result);
-  return [event.name, targetOf(event.name, event.args), failed ? "failed" : ""]
-    .filter((part) => part !== "")
-    .join(" ");
+  return withoutWorkflowCommands(
+    [event.name, targetOf(event.name, event.args), failed ? "failed" : ""]
+      .filter((part) => part !== "")
+      .join(" ")
+  );
 };
