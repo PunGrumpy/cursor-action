@@ -7,9 +7,12 @@ import path from "node:path";
 const drive = path.join(import.meta.dirname, "drive.mjs");
 const evidenceRoot = mkdtempSync(path.join(tmpdir(), "cursor-action-check-"));
 
+const LINE_BREAK = /\r?\n/u;
+
 /**
  * What a workflow author relies on, per scenario. `log` is text the step log
- * must hold, `absent` is text it must not.
+ * must hold, `absent` is text it must not, and `lines` maps a whole log line
+ * to how many times it must appear.
  */
 const CASES = [
   {
@@ -22,7 +25,11 @@ const CASES = [
     absent: ["##[error]"],
     events: ["create", "send", "dispose"],
     exitCode: 0,
-    log: ["read src/index.ts", "grep ## [error]stub"],
+    lines: {
+      "grep ## [error]stub": 1,
+      "read src/in": 0,
+      "read src/index.ts": 1,
+    },
     outputs: { "exit-code": "0", status: "finished" },
     scenario: "tool-calls",
   },
@@ -37,7 +44,7 @@ const CASES = [
     args: ["--model", "missing-model"],
     events: ["create"],
     exitCode: 1,
-    log: ["Cannot use this model", "stub-model"],
+    log: ["Cannot use this model", "- stub-model (Stub Model)"],
     outputs: { "exit-code": "1", status: "error" },
     scenario: "model-error",
   },
@@ -85,6 +92,15 @@ const problemsOf = (expected, result, log) => {
   for (const text of expected.absent ?? []) {
     if (log.includes(text)) {
       problems.push(`the log holds ${JSON.stringify(text)}`);
+    }
+  }
+  const logLines = log.split(LINE_BREAK);
+  for (const [line, count] of Object.entries(expected.lines ?? {})) {
+    const found = logLines.filter((entry) => entry === line).length;
+    if (found !== count) {
+      problems.push(
+        `the log holds the line ${JSON.stringify(line)} ${found} times, expected ${count}`
+      );
     }
   }
   const waited = atMs(result, "dispose") - atMs(result, "cancel");
