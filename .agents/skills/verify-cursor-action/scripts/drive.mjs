@@ -4,6 +4,7 @@ import { once } from "node:events";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 
 const OUTPUT_ENTRY =
@@ -11,6 +12,7 @@ const OUTPUT_ENTRY =
 
 const { values } = parseArgs({
   options: {
+    "kill-after": { default: "60", type: "string" },
     model: { default: "stub-model", type: "string" },
     scenario: { default: "finished", type: "string" },
     timeout: { default: "1", type: "string" },
@@ -50,7 +52,7 @@ const child = spawn(
   process.execPath,
   [
     "--import",
-    path.join(import.meta.dirname, "stub-sdk-hook.mjs"),
+    pathToFileURL(path.join(import.meta.dirname, "stub-sdk-hook.mjs")).href,
     path.join(repoRoot, "dist/index.mjs"),
   ],
   {
@@ -71,6 +73,15 @@ const child = spawn(
   }
 );
 
+let killed = false;
+const killTimer = setTimeout(
+  () => {
+    killed = true;
+    child.kill("SIGKILL");
+  },
+  Number(values["kill-after"]) * 1000
+);
+
 let log = "";
 child.stdout.on("data", (chunk) => {
   log += chunk;
@@ -80,13 +91,16 @@ child.stderr.on("data", (chunk) => {
 });
 
 const [exitCode] = await once(child, "close");
+clearTimeout(killTimer);
 const elapsedMs = Date.now() - startedAt;
 writeFileSync(files.log, log);
 
 const outputs = Object.fromEntries(
-  [...readFileSync(files.output, "utf-8").matchAll(OUTPUT_ENTRY)].map(
-    ({ groups }) => [groups.name, groups.value]
-  )
+  [
+    ...readFileSync(files.output, "utf-8")
+      .replaceAll("\r\n", "\n")
+      .matchAll(OUTPUT_ENTRY),
+  ].map(({ groups }) => [groups.name, groups.value])
 );
 const stubEvents = readFileSync(files.stub, "utf-8")
   .split("\n")
@@ -97,6 +111,7 @@ const result = {
   elapsedMs,
   evidenceDir,
   exitCode,
+  killed,
   outputs,
   scenario: values.scenario,
   stubEvents,
