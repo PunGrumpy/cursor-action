@@ -47,7 +47,7 @@ Ignored since v1.0.0. The SDK resolves the agent version itself, and pinning a C
 
 `summary` is model output. Pass it through `env:` instead of interpolating `${{ steps.<id>.outputs.summary }}` into a `run:` script or a `github-script` body, because interpolation splices text before execution. Every example on [Examples](/examples) follows this pattern.
 
-`exit-code` is `0` when the agent run finishes successfully. It is `1` when the run times out, cancels, or encounters an error.
+`exit-code` is `0` when the agent run finishes. That includes a run that passes `timeout` and still finishes within the ten seconds the action waits after it asks the run to stop. It is `1` when the run is cancelled, does not stop in time, or ends with an error.
 
 `status` reports the terminal state of the agent run: `finished`, `error`, or `cancelled`.
 
