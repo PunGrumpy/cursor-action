@@ -55,6 +55,12 @@ const finishedRun = (stream = [answerEvent]) => {
   };
 };
 
+const lingeringRun = () => {
+  // Stands in for a socket or child process the SDK never closes.
+  setInterval(() => null, 1000);
+  return finishedRun();
+};
+
 const toolCall = (name, args, status = "completed") => ({
   args,
   call_id: `call-${name}`,
@@ -106,6 +112,7 @@ const runs = {
   finished: finishedRun,
   "hung-cancel": () => unresponsiveRun(pending),
   "ignores-cancel": () => unresponsiveRun(() => Promise.resolve()),
+  "lingering-handle": lingeringRun,
   "tool-calls": () => finishedRun(toolCallEvents),
 };
 

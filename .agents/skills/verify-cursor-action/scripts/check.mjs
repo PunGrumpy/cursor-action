@@ -22,6 +22,13 @@ const CASES = [
     scenario: "finished",
   },
   {
+    events: ["create", "send", "dispose"],
+    exitCode: 0,
+    log: ["Ending it."],
+    outputs: { "exit-code": "0", status: "finished", summary: "stub answer" },
+    scenario: "lingering-handle",
+  },
+  {
     absent: ["##[error]"],
     events: ["create", "send", "dispose"],
     exitCode: 0,
