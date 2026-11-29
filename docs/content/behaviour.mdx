@@ -43,6 +43,6 @@ The `permissions` input is passed to the SDK as a tool allow or deny list. It re
 
 ## Isolation
 
-The agent's tools read `working-directory`, and with `read-write` or `full` they also change it. Nothing in that directory configures the run. The action does not pass `settingSources` to the SDK, so the SDK loads no Cursor settings from the checkout or from the runner. Project rules in `.cursor/rules` and `AGENTS.md`, hooks, skills, and MCP servers are not applied. Put the conventions the agent should follow in the prompt.
+The agent's tools read `working-directory`, and with `read-write` or `full` they also change it. The action does not pass `settingSources` to the SDK, so the SDK loads none of its settings layers from the checkout or from the runner. Project rules in `.cursor/rules` and `AGENTS.md`, hooks, skills, and MCP servers are not applied. Put the conventions the agent should follow in the prompt. A `.cursorignore` in the checkout is the exception. The agent's file tools skip the paths it lists, so a pull request can use one to keep files out of the agent's view.
 
 The files the agent reads are still input to the model. A pull request can carry text written to steer it, so keep `permissions` at `read-only` for changes you do not trust.
