@@ -6,7 +6,7 @@ description: What the action does at runtime and how it reports results.
 ## The run
 
 1. Inputs are validated. An empty `prompt`, an unknown `permissions` value, or a non-positive `timeout` fails the step before anything is sent.
-2. The API key is registered with `::add-mask::` and removed from the environment that shell commands and hooks the agent runs inherit, so it does not show up in `env` output or in the agent's answer. This is not a sandbox. With `permissions: full` the agent runs as the same user and can still read the key from a parent process, for example through `/proc/<pid>/environ` on Linux.
+2. The API key is registered with `::add-mask::` and removed from the environment that shell commands the agent runs inherit, so it does not show up in `env` output or in the agent's answer. This is not a sandbox. With `permissions: full` the agent runs as the same user and can still read the key from a parent process, for example through `/proc/<pid>/environ` on Linux.
 3. A local SDK agent is created against the resolved `working-directory` (`Agent.create({ local: { cwd } })`) and the prompt is sent.
 4. Each tool call is printed to the step log when it finishes, one line per call, such as `read src/index.ts` or `shell bun test`. A call whose tool reports an error ends in `failed`. A shell command that exits non-zero still ran, so it does not. Arguments are shortened to 160 characters, and file contents and tool results are never printed. A line cannot issue a workflow command: `##[` in an argument is printed as `## [`.
 5. Streamed text is collected, then replaced by the final run result when the SDK provides one. `summary` is that text verbatim, with surrounding whitespace trimmed; a JSON-shaped answer is not unwrapped.
@@ -43,4 +43,6 @@ The `permissions` input is passed to the SDK as a tool allow or deny list. It re
 
 ## Isolation
 
-The agent runs in `working-directory`, and Cursor loads project rules, hooks and settings from there. Point it somewhere outside the checkout when you want a run that the repository's own `.cursor/` configuration cannot influence.
+The agent's tools read `working-directory`, and with `read-write` or `full` they also change it. The action does not pass `settingSources` to the SDK, so the SDK loads none of its settings layers from the checkout or from the runner. Project rules in `.cursor/rules` and `AGENTS.md`, hooks, skills, and MCP servers are not applied. Put the conventions the agent should follow in the prompt. A `.cursorignore` in the checkout is the exception. The agent's file tools skip the paths it lists, so a pull request can use one to keep files out of the agent's view.
+
+The files the agent reads are still input to the model. A pull request can carry text written to steer it, so keep `permissions` at `read-only` for changes you do not trust.

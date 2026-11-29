@@ -23,7 +23,7 @@ Critical assets across the maintainer's projects, in the maintainer's words: sec
 ## Trust boundaries and entry points
 
 - **Workflow author → Action**: `inputs.*` reach `dist/index.mjs` through env vars, not inlined into shell.
-- **Pull request content → agent**: the working tree (including `.cursor/` hooks and settings) and prompt text can come from an untrusted PR. The `permissions` input (`read-only` by default, `full` enables shell) is meant to bound what the agent can do.
+- **Pull request content → agent**: files in the working tree and the prompt text can come from an untrusted PR, so a file can carry text written to steer the model. The checkout's `.cursor/` settings are not a channel. The action leaves the SDK's `settingSources` unset, so no project rules, hooks, skills, or MCP servers are loaded. A `.cursorignore` in the checkout still applies and hides the paths it lists from the agent's file tools. The `permissions` input (`read-only` by default, `full` enables shell) is meant to bound what the agent can do.
 - **Agent → network**: tools such as `webFetch` can send data out.
 
 ## Attackers that matter
@@ -33,7 +33,7 @@ Critical assets across the maintainer's projects, in the maintainer's words: sec
 
 ## Existing controls
 
-- Inputs via env, read-only default, the API key is scrubbed from the environment after it is read.
+- Inputs via env, read-only default, the API key is scrubbed from the environment after it is read, and none of the SDK's settings layers are loaded from the checkout (`settingSources` is unset).
 
 ## Out of scope
 
