@@ -16,6 +16,7 @@ const LINE_BREAK = /\r?\n/u;
  */
 const CASES = [
   {
+    absent: ["Ending it."],
     events: ["create", "send", "dispose"],
     exitCode: 0,
     outputs: { "exit-code": "0", status: "finished", summary: "stub answer" },
