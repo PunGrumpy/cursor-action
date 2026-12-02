@@ -1,5 +1,14 @@
 # @pungrumpy/cursor-action
 
+## 2.1.2
+
+### Patch Changes
+
+- 1485a83: When a run times out and the cancel request hangs, the action now stops waiting after one cancel grace period instead of two.
+- 4b603c1: Tool-call lines in the step log can no longer be read as workflow commands. The model chooses tool arguments, and an argument containing `##[`, the runner's older command prefix, reached the log unchanged. It is now printed as `## [`.
+- 71ba1f4: The step now ends once the action is done. If the SDK left something running after the outputs were written, such as a request that never returned, the process stayed alive and the step with it. The action now ends its process five seconds after it finishes.
+- 51fd162: The action no longer installs TypeScript at runtime. It was listed as a peer dependency, so every job downloaded and unpacked it without using it. The action's own install is about 23 MB smaller.
+
 ## 2.1.1
 
 ### Patch Changes
