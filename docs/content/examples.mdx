@@ -13,12 +13,18 @@ on:
 
 jobs:
   review:
+    # Forks get no repository secrets, so there is no API key to run with.
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     permissions:
       contents: read
       pull-requests: write
     steps:
       - uses: actions/checkout@v6
+        with:
+          # The agent has no use for the job's token. Do not leave it in the
+          # checkout's git configuration.
+          persist-credentials: false
 
       - name: Run Cursor Agent
         id: review
@@ -44,7 +50,7 @@ jobs:
             })
 ```
 
-Pull requests from forks get a read-only `GITHUB_TOKEN`, so the comment step fails there. Do not reach for `pull_request_target` to work around it: that runs with a writable token in the context of the fork's own code.
+Pull requests from forks do not receive repository secrets, so `api-key` is empty there and the agent step would fail with `Input required and not supplied: api-key`. The `if:` on the job skips them. Dependabot pull requests are in the same position unless you add the key as a Dependabot secret. Do not reach for `pull_request_target` to work around either: that runs with your secrets and a writable token in the context of the fork's own code.
 
 ## Pick a model and a working directory
 
@@ -70,7 +76,7 @@ Setting ids and values differ per model. Plans with fixed settings, such as Plus
 
 ## Fail the job on the agent's verdict
 
-`exit-code` only reports whether the SDK call succeeded, so gate on the text instead, and keep the text out of the script itself:
+`exit-code` only reports whether the run finished, not what the agent concluded, so gate on the text instead, and keep the text out of the script itself:
 
 ```yaml
 - name: Run Cursor Agent

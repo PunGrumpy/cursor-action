@@ -46,7 +46,7 @@ outputs:
     value: ${{ steps.agent.outputs.summary }}
 
   exit-code:
-    description: "Exit code from the cursor-agent process"
+    description: "0 when the agent run finished, 1 when it failed, was cancelled, or timed out"
     value: ${{ steps.agent.outputs.exit-code }}
 
   status:
