@@ -582,9 +582,9 @@ describe("runAgent", () => {
   it("releases an agent created after the deadline without sending the prompt", async () => {
     const created = Promise.withResolvers<ReturnType<typeof testAgent>>();
     mockAgentCreate.mockImplementation(() => created.promise);
-    const released = Promise.withResolvers<void>();
+    const released = Promise.withResolvers<true>();
     mockDispose.mockImplementation(() => {
-      released.resolve();
+      released.resolve(true);
       return Promise.resolve();
     });
 
@@ -598,6 +598,61 @@ describe("runAgent", () => {
     expect(result.status).toBe("cancelled");
     expect(mockAgentSend).not.toHaveBeenCalled();
     expect(mockDispose).toHaveBeenCalledTimes(1);
+  }, 2000);
+
+  it("cancels a run that starts after the deadline", async () => {
+    const sent = Promise.withResolvers<unknown>();
+    mockAgentSend.mockImplementation(() => sent.promise);
+    const cancelled = Promise.withResolvers<true>();
+    const lateCancel = mock(() => {
+      cancelled.resolve(true);
+      return Promise.resolve();
+    });
+
+    const result = await runAgent(
+      { ...baseInputs, timeout: 0.2 },
+      { cancelGraceMs: 50, disposeTimeoutMs: 50 }
+    );
+    sent.resolve({
+      cancel: lateCancel,
+      stream: neverEndingStream,
+      supports: (op: string) => op === "cancel",
+      wait: () => pending(),
+    });
+    await cancelled.promise;
+
+    expect(result.status).toBe("cancelled");
+    expect(lateCancel).toHaveBeenCalledTimes(1);
+  }, 2000);
+
+  it("releases the agent of a late run that cannot be cancelled", async () => {
+    const sent = Promise.withResolvers<unknown>();
+    mockAgentSend.mockImplementation(() => sent.promise);
+    const released = Promise.withResolvers<true>();
+    let disposals = 0;
+    mockDispose.mockImplementation(() => {
+      disposals += 1;
+      if (disposals === 2) {
+        released.resolve(true);
+      }
+      return Promise.resolve();
+    });
+    const lateCancel = mock(() => Promise.resolve());
+
+    const result = await runAgent(
+      { ...baseInputs, timeout: 0.2 },
+      { cancelGraceMs: 50, disposeTimeoutMs: 50 }
+    );
+    sent.resolve({
+      cancel: lateCancel,
+      stream: neverEndingStream,
+      supports: () => false,
+      wait: () => pending(),
+    });
+    await released.promise;
+
+    expect(result.status).toBe("cancelled");
+    expect(lateCancel).not.toHaveBeenCalled();
   }, 2000);
 
   it("counts a slow start against the timeout", async () => {
