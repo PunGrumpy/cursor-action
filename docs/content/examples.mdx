@@ -21,6 +21,10 @@ jobs:
       pull-requests: write
     steps:
       - uses: actions/checkout@v6
+        with:
+          # The agent has no use for the job's token. Do not leave it in the
+          # checkout's git configuration.
+          persist-credentials: false
 
       - name: Run Cursor Agent
         id: review
