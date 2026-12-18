@@ -85,11 +85,14 @@ bun run build
 ### Work on the documentation site
 
 ```bash
+bun install --cwd docs   # the site has its own lockfile
 bun run docs:reference   # regenerate the reference tables from action.yml
 bun run docs:dev         # http://localhost:3000
+bun run docs:typecheck
+bun run docs:build       # also fails on a broken internal link
 ```
 
-`docs/` is a separate Fumapress project with its own lockfile, so `bun install` at the repository root does not pull in its dependencies.
+`docs/` is a separate Fumapress project with its own lockfile, so `bun install` at the repository root does not pull in its dependencies. CI runs the last two commands, and fails when `docs:reference` changes a file.
 
 ### Run the action entrypoint locally
 
