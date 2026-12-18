@@ -168,6 +168,15 @@ describe("setOutputs", () => {
     expect(outputs.summary).toBe("Green text");
   });
 
+  it("strips terminal sequences other than colours", async () => {
+    const outputs = await setOutputs({
+      exitCode: 0,
+      stderr: "",
+      stdout: "\u001B[2K\u001B[1Aanswer\u001B]0;title\u0007",
+    });
+    expect(outputs.summary).toBe("answer");
+  });
+
   it("passes through non-zero exit codes", async () => {
     const result = {
       exitCode: 1,
