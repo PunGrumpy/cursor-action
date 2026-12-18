@@ -74,6 +74,17 @@ const CASES = [
     outputs: { "exit-code": "1", status: "cancelled" },
     scenario: "hung-cancel",
   },
+  {
+    absent: ["::add-mask::"],
+    args: ["--timeout", "abc"],
+    events: [],
+    exitCode: 1,
+    log: ["::error::Invalid 'timeout' value: 'abc'"],
+    name: "invalid-input",
+    noOutputs: true,
+    outputs: {},
+    scenario: "finished",
+  },
 ];
 
 const atMs = (result, name) =>
