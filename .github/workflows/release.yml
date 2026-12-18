@@ -5,9 +5,11 @@ on:
     branches:
       - main
 
+# A cancelled run can stop after `changeset publish` and before the major tag
+# moves, and the next run then finds nothing to publish. Runs queue instead.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
   id-token: write
@@ -55,8 +57,9 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NPM_TOKEN: "" # Workaround for https://github.com/changesets/action/pull/545
-      # Consumers pin `uses: PunGrumpy/cursor-action@v1`, so the major tag has to
-      # follow every release. Changesets only creates the exact `vX.Y.Z` tag.
+      # Consumers pin the major tag, such as `uses: PunGrumpy/cursor-action@v2`,
+      # so it has to follow every release. Changesets only creates the exact
+      # `vX.Y.Z` tag.
       - name: Move major version tag
         if: steps.changesets.outputs.published == 'true'
         run: |
