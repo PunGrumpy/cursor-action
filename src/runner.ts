@@ -166,8 +166,9 @@ type RunOutcome =
  * Creates the agent with `create`, hands it to `hold`, and sends the prompt,
  * waiting at most `remainingMs`. Resolves to `undefined` when the deadline
  * passes first. An agent created after that is released here, never held, and
- * never sent the prompt. A rejection before the deadline rejects out of this
- * function.
+ * never sent the prompt. A run that starts after that is cancelled when it can
+ * be, and its agent is released again. A rejection before the deadline rejects
+ * out of this function.
  */
 const startRun = async (
   create: () => Promise<SDKAgent>,
@@ -187,7 +188,18 @@ const startRun = async (
         return undefined;
       }
       hold(agent);
-      return await agent.send(prompt);
+      const run = await agent.send(prompt);
+      if (!gaveUp) {
+        return run;
+      }
+      if (run.supports("cancel")) {
+        // Not awaited: the bounded release below is the last wait here.
+        quietly(run.cancel());
+      }
+      // `send` takes the local executor, so the release in `runAgent` may
+      // have come too early to free it.
+      await disposeAgent(agent, disposeTimeoutMs);
+      return undefined;
     })()
   );
 
