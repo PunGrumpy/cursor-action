@@ -170,7 +170,7 @@ Repo rules that apply (from `AGENTS.md`):
 ## Git workflow
 
 - Branch: `fix/report-real-outcome`
-- Commits, in this order, conventional-commit style like the repo's history. Each `test:` commit holds a test that fails at that point, and the commit after it makes it pass. The repo does this on purpose, and the pre-commit hook does not block on a failing test.
+- Commits, in this order, conventional-commit style like the repo's history. Each `test:` commit holds a test that fails at that point, and the commit after it makes it pass. The repo does this on purpose. The pre-commit hook runs the tests and blocks a failing one, so each `test:` commit needs `--no-verify`.
   1. `test: show an unknown run status passes the step`
   2. `fix: fail the step unless the run finished`
   3. `test: show the timeout message blames a cancel request that was never sent` (also holds the test for the lost error)

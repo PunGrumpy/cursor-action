@@ -224,7 +224,7 @@ Change `src/runner.ts` as the Design section describes. Keep functions small: if
   `timeout` now covers creating the agent and sending the prompt. A start that never answered used to hold the step until the job's own time limit. It now ends the step as `cancelled` with exit code `1`, and the time a slow start takes is no longer added on top of `timeout`.
   ```
 
-**Verify**: `bun run test` all pass; `bun run build` leaves `git status --porcelain dist/` empty after staging; the bundle check prints only `ok` lines.
+**Verify**: `bun run test` all pass; after staging, a second `bun run build` makes no further change (`git diff --exit-code -- dist/` exits 0); the bundle check prints only `ok` lines.
 
 ### Step 4: Docs
 

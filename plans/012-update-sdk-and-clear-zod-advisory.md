@@ -192,7 +192,7 @@ Machine-checkable. ALL must hold:
 - [ ] `bun run build && git status --porcelain dist/` prints nothing
 - [ ] `check.mjs` prints only `ok` lines
 - [ ] Step 5's probe prints `Invalid User API Key`
-- [ ] `git diff --stat a659233..HEAD -- src __tests__ dist` is empty for this branch's own commits
+- [ ] `git diff --stat "$(git merge-base origin/main HEAD)"..HEAD -- src __tests__ dist` is empty
 - [ ] `.changeset/cursor-sdk-1-6.md` exists
 - [ ] `plans/README.md` status row updated (skip if the reviewer maintains the index)
 

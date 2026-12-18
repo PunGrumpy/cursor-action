@@ -164,7 +164,7 @@ Run the npm lock command from the table.
 ```sh
 SCRATCH="$(mktemp -d)"
 cp package.json package-lock.json "$SCRATCH/"
-( cd "$SCRATCH" && npm ci --omit=dev --ignore-scripts --no-audit --no-fund 2>&1 | tail -2; echo "exit=$?" )
+( cd "$SCRATCH" && npm ci --omit=dev --ignore-scripts --no-audit --no-fund > npm-ci.log 2>&1; echo "exit=$?"; tail -2 npm-ci.log )
 rm -rf "$SCRATCH"
 ```
 
