@@ -24,6 +24,26 @@ When Cursor rejects the model, the step log and the job summary list every model
 
 Check the job summary. When a run reports `cancelled` (including timeout-triggered cancellation) or `error`, the action exits with code `1`. When `timeout` elapses the action asks the SDK to cancel the run and waits up to ten seconds for it to stop; if it does not, the step still fails as `cancelled`. Increase `timeout` if the agent needs more time to complete.
 
+## A later step cannot read the outputs
+
+The action fails its own step whenever `exit-code` is `1`, and GitHub skips the steps after a failed one. To read `status`, `exit-code`, or `summary` after a failure, let the next step run anyway:
+
+```yaml
+- name: Run Cursor Agent
+  id: cursor
+  continue-on-error: true
+  uses: PunGrumpy/cursor-action@v2
+  with:
+    api-key: ${{ secrets.CURSOR_API_KEY }}
+    prompt: "Summarize the open TODO comments."
+
+- name: Report a timeout
+  if: steps.cursor.outputs.status == 'cancelled'
+  run: echo "The agent ran out of time."
+```
+
+`if: always()` on the later step works as well. When an input is invalid, for example an empty `prompt` or a `timeout` that is not a number, the action stops before the run starts and sets no output at all, so every output is an empty string.
+
 ## `Cannot find module`
 
 The action failed to install its own dependencies, which points at the runner's network or a corrupted npm cache rather than at your workflow. Re-run the job; if it persists, open an issue with the full step log.

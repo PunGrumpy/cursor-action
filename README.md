@@ -47,7 +47,7 @@ The action runs on `ubuntu-latest`, `windows-latest`, and `macos-latest`.
 | Output | Description |
 | --- | --- |
 | `summary` | Text summary returned by the cursor-agent |
-| `exit-code` | Exit code from the cursor-agent process |
+| `exit-code` | 0 when the agent run finished, 1 when it failed, was cancelled, or timed out |
 | `status` | Run status returned by the cursor-agent (finished, error, or cancelled) |
 | `duration-ms` | Execution duration in milliseconds |
 | `total-tokens` | Total tokens consumed by the agent run |
