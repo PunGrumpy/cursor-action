@@ -34,6 +34,7 @@ Critical assets across the maintainer's projects, in the maintainer's words: sec
 ## Existing controls
 
 - Inputs via env, read-only default, the API key is scrubbed from the environment after it is read, and none of the SDK's settings layers are loaded from the checkout (`settingSources` is unset).
+- The job's `GITHUB_TOKEN` is not managed by the action. The documented review example checks out with `persist-credentials: false`, and the behaviour page tells workflow authors to do the same and to keep job permissions minimal.
 
 ## Out of scope
 
