@@ -1,5 +1,18 @@
 # @pungrumpy/cursor-action
 
+## 2.1.3
+
+### Patch Changes
+
+- fc9a4a5: Update `@cursor/sdk` to 1.6.1 and install `zod` 4.6 or newer, which clears the high-severity advisory GHSA-mrhx-c7xc-m3w5 from the action's install. The newer SDK bundles its own transport dependencies, so the install on the runner is smaller.
+- 035f072: The description of the `exit-code` output says what the action sets: `0` when the run finished, `1` when it failed, was cancelled, or timed out. The value itself is unchanged.
+- 3f59cb5: The npm package holds only `dist/`, `action.yml`, the README, the changelog and the licence. It used to ship the documentation site, the tests and editor settings. Using the action through `uses: PunGrumpy/cursor-action@v2` is unchanged.
+- 6e6d2d8: The step fails unless the run finished. A run that ends in a state other than `finished`, `error` or `cancelled` used to pass with an empty summary. After a timeout, the message no longer mentions a cancel request when the run could not be cancelled, and an error the run reports after its deadline is kept in the job summary.
+- 61aa6df: The action installs its dependencies without running package scripts. The step log no longer shows `husky: command not found`, and nothing a dependency ships runs during the install.
+- 1f30ec0: The job summary shows _No output was produced._ in italics when the agent returned no text. It used to print the underscores. The `summary` output now has every terminal control sequence removed, not only colour codes.
+- c17cde6: `timeout` now covers creating the agent and sending the prompt. A start that never answered used to hold the step until the job's own time limit. It now ends the step as `cancelled` with exit code `1`, and the time a slow start takes is no longer added on top of `timeout`.
+- b8b11cf: `timeout` accepts only a whole number of seconds. Values such as `300.9`, `1e3` and `0x10` used to be read as 300, 1000 and 16. They now fail the step with the same message as any other invalid timeout.
+
 ## 2.1.2
 
 ### Patch Changes
