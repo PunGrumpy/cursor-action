@@ -159,6 +159,41 @@ const settleRun = async (
   return { result: await withTimeout(settled, cancelGraceMs), timedOut: true };
 };
 
+interface Verdict {
+  exitCode: number;
+  /** Appended to `stderr`. */
+  error?: string;
+  warning?: string;
+}
+
+/** Only `finished` passes, so a status the SDK adds later fails the step. */
+const judgeResult = (
+  result: RunResult,
+  timedOut: boolean,
+  timeoutSeconds: number
+): Verdict => {
+  const { status } = result;
+  if (status === "finished") {
+    return {
+      exitCode: 0,
+      warning: timedOut
+        ? `Agent run exceeded the ${timeoutSeconds}s timeout but finished while the cancel request was pending.`
+        : undefined,
+    };
+  }
+  if (status === "error") {
+    const error = result.error?.message ?? "Agent run failed with error.";
+    return { error, exitCode: 1, warning: `Agent execution failed: ${error}` };
+  }
+  let error = `Agent run ended with status '${status}'.`;
+  if (status === "cancelled") {
+    error = timedOut
+      ? `Agent run timed out after ${timeoutSeconds}s and was cancelled.`
+      : "Agent run was cancelled.";
+  }
+  return { error, exitCode: 1, warning: error };
+};
+
 /** Best-effort: `undefined` when the catalog cannot be fetched in time. */
 const fetchCatalog = (
   apiKey: string,
@@ -249,22 +284,13 @@ export const runAgent = async (
         stdout = runResult.result;
       }
 
-      if (status === "error") {
-        exitCode = 1;
-        const msg = runResult.error?.message ?? "Agent run failed with error.";
-        stderr += stderr ? `\n${msg}` : msg;
-        warning(`Agent execution failed: ${msg}`);
-      } else if (status === "cancelled") {
-        exitCode = 1;
-        const msg = timedOut
-          ? `Agent run timed out after ${inputs.timeout}s and was cancelled.`
-          : "Agent run was cancelled.";
-        stderr += stderr ? `\n${msg}` : msg;
-        warning(msg);
-      } else if (timedOut) {
-        warning(
-          `Agent run exceeded the ${inputs.timeout}s timeout but finished while the cancel request was pending.`
-        );
+      const verdict = judgeResult(runResult, timedOut, inputs.timeout);
+      ({ exitCode } = verdict);
+      if (verdict.error !== undefined) {
+        stderr += stderr ? `\n${verdict.error}` : verdict.error;
+      }
+      if (verdict.warning !== undefined) {
+        warning(verdict.warning);
       }
     }
   } catch (error) {
