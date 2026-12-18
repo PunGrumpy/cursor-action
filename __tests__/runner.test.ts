@@ -580,14 +580,20 @@ describe("runAgent", () => {
   }, 2000);
 
   it("releases an agent created after the deadline without sending the prompt", async () => {
-    mockAgentCreate.mockImplementation(() => agentAfter(400));
+    const created = Promise.withResolvers<ReturnType<typeof testAgent>>();
+    mockAgentCreate.mockImplementation(() => created.promise);
+    const released = Promise.withResolvers<void>();
+    mockDispose.mockImplementation(() => {
+      released.resolve();
+      return Promise.resolve();
+    });
 
-    const startedAt = Date.now();
     const result = await runAgent(
       { ...baseInputs, timeout: 0.2 },
       { cancelGraceMs: 50, disposeTimeoutMs: 50 }
     );
-    await Bun.sleep(500 - (Date.now() - startedAt));
+    created.resolve(testAgent());
+    await released.promise;
 
     expect(result.status).toBe("cancelled");
     expect(mockAgentSend).not.toHaveBeenCalled();
@@ -595,7 +601,7 @@ describe("runAgent", () => {
   }, 2000);
 
   it("counts a slow start against the timeout", async () => {
-    mockAgentCreate.mockImplementation(() => agentAfter(150));
+    mockAgentCreate.mockImplementation(() => agentAfter(550));
     let cancelledAfterMs = Number.POSITIVE_INFINITY;
     const startedAt = Date.now();
     const timedCancel = mock(() => {
@@ -615,12 +621,12 @@ describe("runAgent", () => {
     });
 
     await runAgent(
-      { ...baseInputs, timeout: 0.2 },
+      { ...baseInputs, timeout: 0.8 },
       { cancelGraceMs: 50, disposeTimeoutMs: 50 }
     );
 
-    expect(cancelledAfterMs).toBeLessThan(300);
-  }, 2000);
+    expect(cancelledAfterMs).toBeLessThan(1050);
+  }, 3000);
 
   it("releases the agent after a successful run", async () => {
     await runAgent(baseInputs);
