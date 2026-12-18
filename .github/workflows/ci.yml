@@ -37,7 +37,7 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-bun-
       - name: Install dependencies
-        run: bun install
+        run: bun install --frozen-lockfile
       - name: Typecheck
         run: bun run typecheck
       # Until now the formatter and the linter ran only in the pre-commit hook,
@@ -69,8 +69,8 @@ jobs:
         name: Install Bun
       - name: Install dependencies
         run: |
-          bun install
-          bun install --cwd docs
+          bun install --frozen-lockfile
+          bun install --cwd docs --frozen-lockfile
       # action.yml is the only place inputs and outputs are described. If this
       # step changes a file, the documentation had drifted from the manifest.
       - name: Verify the reference matches action.yml
