@@ -86,10 +86,13 @@ describe("setOutputs", () => {
     );
   });
 
-  it("handles empty stdout gracefully", async () => {
-    const result = { exitCode: 0, stderr: "", stdout: "" };
-    const outputs = await setOutputs(result);
+  it("writes a note that renders when the run produced no output", async () => {
+    const outputs = await setOutputs({ exitCode: 0, stderr: "", stdout: "" });
+
     expect(outputs.summary).toBe("");
+    // A blank line has to separate the note from the <h3> before it, or
+    // Markdown keeps it inside the HTML block and prints the underscores.
+    expect(rawSummaryWrites()).toContain("\n_No output was produced._\n");
   });
 
   it("strips ANSI escape codes from stdout", async () => {
