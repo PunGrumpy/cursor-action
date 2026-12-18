@@ -60,6 +60,9 @@
     "typescript": "^5",
     "ultracite": "^7.10.5"
   },
+  "overrides": {
+    "zod": "^4.6.6"
+  },
   "engines": {
     "node": ">=22.13.0"
   }
