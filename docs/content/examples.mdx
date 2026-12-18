@@ -13,6 +13,8 @@ on:
 
 jobs:
   review:
+    # Forks get no repository secrets, so there is no API key to run with.
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -44,7 +46,7 @@ jobs:
             })
 ```
 
-Pull requests from forks get a read-only `GITHUB_TOKEN`, so the comment step fails there. Do not reach for `pull_request_target` to work around it: that runs with a writable token in the context of the fork's own code.
+Pull requests from forks do not receive repository secrets, so `api-key` is empty there and the agent step would fail with `Input required and not supplied: api-key`. The `if:` on the job skips them. Dependabot pull requests are in the same position unless you add the key as a Dependabot secret. Do not reach for `pull_request_target` to work around either: that runs with your secrets and a writable token in the context of the fork's own code.
 
 ## Pick a model and a working directory
 
