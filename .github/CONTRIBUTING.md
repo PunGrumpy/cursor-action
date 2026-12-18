@@ -25,6 +25,12 @@ Install dependencies:
 bun install
 ```
 
+The documentation site in `docs/` is a separate project. Install it when you change anything under `docs/` or `action.yml`:
+
+```bash
+bun install --cwd docs
+```
+
 ## Before you open a pull request
 
 Run the same checks CI runs:
@@ -37,6 +43,22 @@ bun run build
 ```
 
 If you changed anything under `src/`, regenerate and commit `dist/` as well. CI fails when `dist/` is out of date compared to a fresh `bun run build`.
+
+If you changed `action.yml` or anything under `docs/`, run what the `Docs` job runs:
+
+```bash
+bun run docs:reference
+bun run docs:typecheck
+bun run docs:build
+```
+
+Commit the files `docs:reference` rewrites. CI fails when they are out of date.
+
+If you changed dependencies, `bun install` updates `bun.lock` only. The action installs with `npm ci`, so regenerate `package-lock.json` as well:
+
+```bash
+npm install --package-lock-only
+```
 
 ## Style and quality
 
@@ -59,4 +81,4 @@ The [pull request template](pull_request_template.md) lists the maintainer check
 
 ## Local smoke of the action entrypoint
 
-For a quick manual run of the compiled action (requires a real API key), see the “Run action entrypoint locally” section in the repository [README.md](../README.md).
+For a quick manual run of the compiled action (requires a real API key), see the “Run the action entrypoint locally” section in the repository [README.md](../README.md).

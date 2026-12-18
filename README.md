@@ -47,7 +47,7 @@ The action runs on `ubuntu-latest`, `windows-latest`, and `macos-latest`.
 | Output | Description |
 | --- | --- |
 | `summary` | Text summary returned by the cursor-agent |
-| `exit-code` | Exit code from the cursor-agent process |
+| `exit-code` | 0 when the agent run finished, 1 when it failed, was cancelled, or timed out |
 | `status` | Run status returned by the cursor-agent (finished, error, or cancelled) |
 | `duration-ms` | Execution duration in milliseconds |
 | `total-tokens` | Total tokens consumed by the agent run |
@@ -85,11 +85,14 @@ bun run build
 ### Work on the documentation site
 
 ```bash
+bun install --cwd docs   # the site has its own lockfile
 bun run docs:reference   # regenerate the reference tables from action.yml
 bun run docs:dev         # http://localhost:3000
+bun run docs:typecheck
+bun run docs:build       # also fails on a broken internal link
 ```
 
-`docs/` is a separate Fumapress project with its own lockfile, so `bun install` at the repository root does not pull in its dependencies.
+`docs/` is a separate Fumapress project with its own lockfile, so `bun install` at the repository root does not pull in its dependencies. CI runs the last two commands, and fails when `docs:reference` changes a file.
 
 ### Run the action entrypoint locally
 
