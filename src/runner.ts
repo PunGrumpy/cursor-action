@@ -68,6 +68,17 @@ const quietly = async <T>(promise: Promise<T>): Promise<T | undefined> => {
   }
 };
 
+/** Resolves to the rejection as a value instead of rejecting. */
+const settle = async <T>(
+  promise: Promise<T>
+): Promise<{ result: T } | { error: unknown }> => {
+  try {
+    return { result: await promise };
+  } catch (error) {
+    return { error };
+  }
+};
+
 const disposeAgent = async (
   agent: SDKAgent,
   timeoutMs: number
@@ -123,25 +134,28 @@ const mapUsage = (usage: RunResult["usage"]): TokenUsageStats | undefined => {
   };
 };
 
-interface SettledRun {
-  /** `undefined` when the run did not settle, or failed after the deadline. */
-  result: RunResult | undefined;
-  timedOut: boolean;
-}
+type RunOutcome =
+  /** The run settled, before the deadline or within the grace period. */
+  | { kind: "settled"; result: RunResult; timedOut: boolean }
+  /** The run rejected after the deadline. */
+  | { kind: "failed-late"; error: unknown; cancelRequested: boolean }
+  /** The grace period ended and the run had not settled. */
+  | { kind: "unsettled"; cancelRequested: boolean };
 
 /**
  * Waits for `consume` until the `timeoutSeconds` deadline, then asks the SDK to
- * cancel and waits at most `cancelGraceMs` for the run to stop.
+ * cancel when it can and waits at most `cancelGraceMs` for the run to stop.
+ * A rejection before the deadline rejects out of this function.
  */
 const settleRun = async (
   run: Run,
   consume: Promise<RunResult>,
   timeoutSeconds: number,
   cancelGraceMs: number
-): Promise<SettledRun> => {
+): Promise<RunOutcome> => {
   // Once the deadline passes nobody awaits `consume` directly; this keeps a
-  // late rejection from surfacing as an unhandled rejection.
-  const settled = quietly(consume);
+  // late rejection as a value instead of an unhandled rejection.
+  const settled = settle(consume);
 
   const timeoutMs = timeoutSeconds * 1000;
   const hasDeadline = timeoutMs > 0 && timeoutMs <= MAX_TIMER_MS;
@@ -149,18 +163,27 @@ const settleRun = async (
     ? await withTimeout(consume, timeoutMs)
     : await consume;
   if (result !== undefined) {
-    return { result, timedOut: false };
+    return { kind: "settled", result, timedOut: false };
   }
 
-  if (run.supports("cancel")) {
+  const cancelRequested = run.supports("cancel");
+  if (cancelRequested) {
     // Not awaited: the one grace period below bounds the whole wait.
     quietly(run.cancel());
   }
-  return { result: await withTimeout(settled, cancelGraceMs), timedOut: true };
+  const late = await withTimeout(settled, cancelGraceMs);
+  if (late === undefined) {
+    return { cancelRequested, kind: "unsettled" };
+  }
+  if ("error" in late) {
+    return { cancelRequested, error: late.error, kind: "failed-late" };
+  }
+  return { kind: "settled", result: late.result, timedOut: true };
 };
 
 interface Verdict {
   exitCode: number;
+  status: string;
   /** Appended to `stderr`. */
   error?: string;
   warning?: string;
@@ -176,14 +199,20 @@ const judgeResult = (
   if (status === "finished") {
     return {
       exitCode: 0,
+      status,
       warning: timedOut
-        ? `Agent run exceeded the ${timeoutSeconds}s timeout but finished while the cancel request was pending.`
+        ? `Agent run exceeded the ${timeoutSeconds}s timeout but finished within the grace period.`
         : undefined,
     };
   }
   if (status === "error") {
     const error = result.error?.message ?? "Agent run failed with error.";
-    return { error, exitCode: 1, warning: `Agent execution failed: ${error}` };
+    return {
+      error,
+      exitCode: 1,
+      status,
+      warning: `Agent execution failed: ${error}`,
+    };
   }
   let error = `Agent run ended with status '${status}'.`;
   if (status === "cancelled") {
@@ -191,7 +220,27 @@ const judgeResult = (
       ? `Agent run timed out after ${timeoutSeconds}s and was cancelled.`
       : "Agent run was cancelled.";
   }
-  return { error, exitCode: 1, warning: error };
+  return { error, exitCode: 1, status, warning: error };
+};
+
+const judgeOutcome = (
+  outcome: RunOutcome,
+  timeoutSeconds: number,
+  cancelGraceMs: number
+): Verdict => {
+  if (outcome.kind === "settled") {
+    return judgeResult(outcome.result, outcome.timedOut, timeoutSeconds);
+  }
+  if (outcome.kind === "failed-late") {
+    const error = `Agent run timed out after ${timeoutSeconds}s and ended with an error: ${extractErrorMessage(outcome.error)}`;
+    // The action asked for the cancel, so the run counts as cancelled.
+    const status = outcome.cancelRequested ? "cancelled" : "error";
+    return { error, exitCode: 1, status, warning: error };
+  }
+  const error = outcome.cancelRequested
+    ? `Agent run timed out after ${timeoutSeconds}s and did not stop within ${cancelGraceMs}ms of the cancel request.`
+    : `Agent run timed out after ${timeoutSeconds}s. It cannot be cancelled and did not finish within ${cancelGraceMs}ms.`;
+  return { error, exitCode: 1, status: "cancelled", warning: error };
 };
 
 /** Best-effort: `undefined` when the catalog cannot be fetched in time. */
@@ -263,35 +312,30 @@ export const runAgent = async (
       return await run.wait();
     })();
 
-    const { result: runResult, timedOut } = await settleRun(
+    const outcome = await settleRun(
       run,
       consume,
       inputs.timeout,
       cancelGraceMs
     );
 
-    if (runResult === undefined) {
-      exitCode = 1;
-      status = "cancelled";
-      const msg = `Agent run timed out after ${inputs.timeout}s and did not stop within ${cancelGraceMs}ms of the cancel request.`;
-      stderr += stderr ? `\n${msg}` : msg;
-      warning(msg);
-    } else {
-      ({ durationMs, status } = runResult);
+    if (outcome.kind === "settled") {
+      const { result: runResult } = outcome;
+      ({ durationMs } = runResult);
       usage = mapUsage(runResult.usage);
 
       if (runResult.result && typeof runResult.result === "string") {
         stdout = runResult.result;
       }
+    }
 
-      const verdict = judgeResult(runResult, timedOut, inputs.timeout);
-      ({ exitCode } = verdict);
-      if (verdict.error !== undefined) {
-        stderr += stderr ? `\n${verdict.error}` : verdict.error;
-      }
-      if (verdict.warning !== undefined) {
-        warning(verdict.warning);
-      }
+    const verdict = judgeOutcome(outcome, inputs.timeout, cancelGraceMs);
+    ({ exitCode, status } = verdict);
+    if (verdict.error !== undefined) {
+      stderr += stderr ? `\n${verdict.error}` : verdict.error;
+    }
+    if (verdict.warning !== undefined) {
+      warning(verdict.warning);
     }
   } catch (error) {
     exitCode = 1;
