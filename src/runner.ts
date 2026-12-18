@@ -59,6 +59,24 @@ const withTimeout = async <T>(
   }
 };
 
+/** When the `timeoutSeconds` deadline ends; `undefined` means no deadline. */
+const deadlineFor = (timeoutSeconds: number): number | undefined => {
+  const timeoutMs = timeoutSeconds * 1000;
+  const hasDeadline = timeoutMs > 0 && timeoutMs <= MAX_TIMER_MS;
+  return hasDeadline ? performance.now() + timeoutMs : undefined;
+};
+
+/** Milliseconds left before `endsAt`, never below zero. */
+const msUntil = (endsAt: number | undefined): number | undefined =>
+  endsAt === undefined ? undefined : Math.max(0, endsAt - performance.now());
+
+/** Like `withTimeout`, but waits for ever when `ms` is `undefined`. */
+const waitFor = <T>(
+  promise: Promise<T>,
+  ms: number | undefined
+): Promise<T | undefined> =>
+  ms === undefined ? promise : withTimeout(promise, ms);
+
 /** Resolves to `undefined` instead of rejecting. */
 const quietly = async <T>(promise: Promise<T>): Promise<T | undefined> => {
   try {
@@ -140,28 +158,78 @@ type RunOutcome =
   /** The run rejected after the deadline. */
   | { kind: "failed-late"; error: unknown; cancelRequested: boolean }
   /** The grace period ended and the run had not settled. */
-  | { kind: "unsettled"; cancelRequested: boolean };
+  | { kind: "unsettled"; cancelRequested: boolean }
+  /** The deadline passed before the agent was created and the prompt sent. */
+  | { kind: "not-started" };
 
 /**
- * Waits for `consume` until the `timeoutSeconds` deadline, then asks the SDK to
- * cancel when it can and waits at most `cancelGraceMs` for the run to stop.
- * A rejection before the deadline rejects out of this function.
+ * Creates the agent with `create`, hands it to `hold`, and sends the prompt,
+ * waiting at most `remainingMs`. Resolves to `undefined` when the deadline
+ * passes first. An agent created after that is released here, never held, and
+ * never sent the prompt. A run that starts after that is cancelled when it can
+ * be, and its agent is released again. A rejection before the deadline rejects
+ * out of this function.
+ */
+const startRun = async (
+  create: () => Promise<SDKAgent>,
+  prompt: string,
+  hold: (agent: SDKAgent) => void,
+  remainingMs: number | undefined,
+  disposeTimeoutMs: number
+): Promise<Run | undefined> => {
+  let gaveUp = false;
+  // Once the deadline passes nobody awaits the start; `settle` keeps a late
+  // rejection from `create` or `send` as a value instead of an unhandled one.
+  const start = settle(
+    (async (): Promise<Run | undefined> => {
+      const agent = await create();
+      if (gaveUp) {
+        await disposeAgent(agent, disposeTimeoutMs);
+        return undefined;
+      }
+      hold(agent);
+      const run = await agent.send(prompt);
+      if (!gaveUp) {
+        return run;
+      }
+      if (run.supports("cancel")) {
+        // Not awaited: the bounded release below is the last wait here.
+        quietly(run.cancel());
+      }
+      // `send` takes the local executor, so the release in `runAgent` may
+      // have come too early to free it.
+      await disposeAgent(agent, disposeTimeoutMs);
+      return undefined;
+    })()
+  );
+
+  const started = await waitFor(start, remainingMs);
+  if (started === undefined) {
+    gaveUp = true;
+    return undefined;
+  }
+  if ("error" in started) {
+    throw started.error;
+  }
+  return started.result;
+};
+
+/**
+ * Waits for `consume` for `remainingMs` (`undefined` for no deadline), then
+ * asks the SDK to cancel when it can and waits at most `cancelGraceMs` for the
+ * run to stop. A rejection before the deadline rejects out of this function.
  */
 const settleRun = async (
   run: Run,
   consume: Promise<RunResult>,
-  timeoutSeconds: number,
+  remainingMs: number | undefined,
   cancelGraceMs: number
 ): Promise<RunOutcome> => {
   // Once the deadline passes nobody awaits `consume` directly; this keeps a
   // late rejection as a value instead of an unhandled rejection.
   const settled = settle(consume);
 
-  const timeoutMs = timeoutSeconds * 1000;
-  const hasDeadline = timeoutMs > 0 && timeoutMs <= MAX_TIMER_MS;
-  const result = hasDeadline
-    ? await withTimeout(consume, timeoutMs)
-    : await consume;
+  const result = await waitFor(consume, remainingMs);
   if (result !== undefined) {
     return { kind: "settled", result, timedOut: false };
   }
@@ -237,6 +305,10 @@ const judgeOutcome = (
     const status = outcome.cancelRequested ? "cancelled" : "error";
     return { error, exitCode: 1, status, warning: error };
   }
+  if (outcome.kind === "not-started") {
+    const error = `Agent run timed out after ${timeoutSeconds}s before the run started.`;
+    return { error, exitCode: 1, status: "cancelled", warning: error };
+  }
   const error = outcome.cancelRequested
     ? `Agent run timed out after ${timeoutSeconds}s and did not stop within ${cancelGraceMs}ms of the cancel request.`
     : `Agent run timed out after ${timeoutSeconds}s. It cannot be cancelled and did not finish within ${cancelGraceMs}ms.`;
@@ -290,34 +362,40 @@ export const runAgent = async (
   let durationMs: number | undefined;
   let usage: TokenUsageStats | undefined;
   let agent: SDKAgent | undefined;
+  const endsAt = deadlineFor(inputs.timeout);
 
   try {
-    agent = await Agent.create({
-      apiKey: inputs.apiKey,
-      local: { cwd },
-      model,
-      ...toolRestrictionsFor(inputs.permissions),
-    });
-
-    const run = await agent.send(inputs.prompt);
-
-    const consume = (async (): Promise<RunResult> => {
-      for await (const event of run.stream()) {
-        stdout += assistantText(event);
-        const line = toolCallLine(event);
-        if (line !== undefined) {
-          info(line);
-        }
-      }
-      return await run.wait();
-    })();
-
-    const outcome = await settleRun(
-      run,
-      consume,
-      inputs.timeout,
-      cancelGraceMs
+    const run = await startRun(
+      () =>
+        Agent.create({
+          apiKey: inputs.apiKey,
+          local: { cwd },
+          model,
+          ...toolRestrictionsFor(inputs.permissions),
+        }),
+      inputs.prompt,
+      (created) => {
+        agent = created;
+      },
+      msUntil(endsAt),
+      disposeTimeoutMs
     );
+
+    let outcome: RunOutcome = { kind: "not-started" };
+    if (run !== undefined) {
+      const consume = (async (): Promise<RunResult> => {
+        for await (const event of run.stream()) {
+          stdout += assistantText(event);
+          const line = toolCallLine(event);
+          if (line !== undefined) {
+            info(line);
+          }
+        }
+        return await run.wait();
+      })();
+
+      outcome = await settleRun(run, consume, msUntil(endsAt), cancelGraceMs);
+    }
 
     if (outcome.kind === "settled") {
       const { result: runResult } = outcome;

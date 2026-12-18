@@ -314,6 +314,15 @@ const withTimeout = async (promise, ms) => {
 		controller.abort();
 	}
 };
+/** When the `timeoutSeconds` deadline ends; `undefined` means no deadline. */
+const deadlineFor = (timeoutSeconds) => {
+	const timeoutMs = timeoutSeconds * 1e3;
+	return timeoutMs > 0 && timeoutMs <= MAX_TIMER_MS ? performance.now() + timeoutMs : void 0;
+};
+/** Milliseconds left before `endsAt`, never below zero. */
+const msUntil = (endsAt) => endsAt === void 0 ? void 0 : Math.max(0, endsAt - performance.now());
+/** Like `withTimeout`, but waits for ever when `ms` is `undefined`. */
+const waitFor = (promise, ms) => ms === void 0 ? promise : withTimeout(promise, ms);
 /** Resolves to `undefined` instead of rejecting. */
 const quietly = async (promise) => {
 	try {
@@ -360,14 +369,42 @@ const mapUsage = (usage) => {
 	};
 };
 /**
-* Waits for `consume` until the `timeoutSeconds` deadline, then asks the SDK to
-* cancel when it can and waits at most `cancelGraceMs` for the run to stop.
-* A rejection before the deadline rejects out of this function.
+* Creates the agent with `create`, hands it to `hold`, and sends the prompt,
+* waiting at most `remainingMs`. Resolves to `undefined` when the deadline
+* passes first. An agent created after that is released here, never held, and
+* never sent the prompt. A run that starts after that is cancelled when it can
+* be, and its agent is released again. A rejection before the deadline rejects
+* out of this function.
 */
-const settleRun = async (run, consume, timeoutSeconds, cancelGraceMs) => {
+const startRun = async (create, prompt, hold, remainingMs, disposeTimeoutMs) => {
+	let gaveUp = false;
+	const started = await waitFor(settle((async () => {
+		const agent = await create();
+		if (gaveUp) {
+			await disposeAgent(agent, disposeTimeoutMs);
+			return;
+		}
+		hold(agent);
+		const run = await agent.send(prompt);
+		if (!gaveUp) return run;
+		if (run.supports("cancel")) quietly(run.cancel());
+		await disposeAgent(agent, disposeTimeoutMs);
+	})()), remainingMs);
+	if (started === void 0) {
+		gaveUp = true;
+		return;
+	}
+	if ("error" in started) throw started.error;
+	return started.result;
+};
+/**
+* Waits for `consume` for `remainingMs` (`undefined` for no deadline), then
+* asks the SDK to cancel when it can and waits at most `cancelGraceMs` for the
+* run to stop. A rejection before the deadline rejects out of this function.
+*/
+const settleRun = async (run, consume, remainingMs, cancelGraceMs) => {
 	const settled = settle(consume);
-	const timeoutMs = timeoutSeconds * 1e3;
-	const result = timeoutMs > 0 && timeoutMs <= MAX_TIMER_MS ? await withTimeout(consume, timeoutMs) : await consume;
+	const result = await waitFor(consume, remainingMs);
 	if (result !== void 0) return {
 		kind: "settled",
 		result,
@@ -428,6 +465,15 @@ const judgeOutcome = (outcome, timeoutSeconds, cancelGraceMs) => {
 			warning: error
 		};
 	}
+	if (outcome.kind === "not-started") {
+		const error = `Agent run timed out after ${timeoutSeconds}s before the run started.`;
+		return {
+			error,
+			exitCode: 1,
+			status: "cancelled",
+			warning: error
+		};
+	}
 	const error = outcome.cancelRequested ? `Agent run timed out after ${timeoutSeconds}s and did not stop within ${cancelGraceMs}ms of the cancel request.` : `Agent run timed out after ${timeoutSeconds}s. It cannot be cancelled and did not finish within ${cancelGraceMs}ms.`;
 	return {
 		error,
@@ -460,22 +506,25 @@ const runAgent = async (inputs, options = {}) => {
 	let durationMs;
 	let usage;
 	let agent;
+	const endsAt = deadlineFor(inputs.timeout);
 	try {
-		agent = await Agent.create({
+		const run = await startRun(() => Agent.create({
 			apiKey: inputs.apiKey,
 			local: { cwd },
 			model,
 			...toolRestrictionsFor(inputs.permissions)
-		});
-		const run = await agent.send(inputs.prompt);
-		const outcome = await settleRun(run, (async () => {
+		}), inputs.prompt, (created) => {
+			agent = created;
+		}, msUntil(endsAt), disposeTimeoutMs);
+		let outcome = { kind: "not-started" };
+		if (run !== void 0) outcome = await settleRun(run, (async () => {
 			for await (const event of run.stream()) {
 				stdout += assistantText(event);
 				const line = toolCallLine(event);
 				if (line !== void 0) info(line);
 			}
 			return await run.wait();
-		})(), inputs.timeout, cancelGraceMs);
+		})(), msUntil(endsAt), cancelGraceMs);
 		if (outcome.kind === "settled") {
 			const { result: runResult } = outcome;
 			({durationMs} = runResult);
