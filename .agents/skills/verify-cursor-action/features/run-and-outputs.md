@@ -25,6 +25,28 @@ node .agents/skills/verify-cursor-action/scripts/drive.mjs --scenario lingering-
 
 Proof: `killed` is `false`, `exitCode` is `0`, `elapsedMs` is a little over 5000, and `action.log` ends with "Ending it."
 
+## Failing the step
+
+An invalid input, a failed run, and a status the action does not know each fail the step.
+
+```sh
+node .agents/skills/verify-cursor-action/scripts/drive.mjs --scenario finished --timeout abc
+```
+
+Proof: `exitCode` is `1`, `outputs` is `{}`, `stubEvents` is `[]`, and `action.log` holds `::error::Invalid 'timeout' value: 'abc'` and no `::add-mask::` line, because inputs are checked before the key is masked.
+
+```sh
+node .agents/skills/verify-cursor-action/scripts/drive.mjs --scenario run-error
+```
+
+Proof: `exitCode` is `1`, `outputs.status` is `error`, `action.log` holds `::warning::Agent execution failed: stub failure` and not `Models this API key can use`, and `step-summary.md` holds `❌ Failed (exit 1)` and `Agent Error (stderr)`. The catalog is listed only when the error mentions a model.
+
+```sh
+node .agents/skills/verify-cursor-action/scripts/drive.mjs --scenario unknown-status
+```
+
+Proof: `exitCode` is `1`, `outputs.status` is `expired`, and `action.log` holds `Agent run ended with status 'expired'.`
+
 ## Gotchas
 
 - `total-tokens` and the other token outputs appear only when the run reports usage. The stub reports none.

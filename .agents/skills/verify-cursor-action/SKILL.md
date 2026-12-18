@@ -47,6 +47,8 @@ node .agents/skills/verify-cursor-action/scripts/drive.mjs --scenario <name> [--
 | `ignores-cancel` | `cancel()` resolves, but the stream and `wait()` never end. |
 | `hung-cancel` | `cancel()`, the stream, and `wait()` all never settle. |
 | `model-error` | `Agent.create` rejects with a model error. The catalog lists `stub-model`. |
+| `run-error` | The run ends with `status: "error"` and the message `stub failure`. |
+| `unknown-status` | The run ends in `expired`, a status the action does not know. |
 
 The action's real defaults apply: a 10 s cancel grace period and a 15 s dispose limit. A timeout scenario therefore takes about `timeout + 10` seconds.
 
@@ -56,7 +58,7 @@ The action's real defaults apply: a 10 s cancel grace period and a 15 s dispose 
 node .agents/skills/verify-cursor-action/scripts/check.mjs
 ```
 
-It drives `finished`, `lingering-handle`, `tool-calls`, `cancels`, `model-error` and `hung-cancel`, and compares each result with what a workflow author relies on: the exit code, the step outputs, the SDK calls in order, and lines the log must or must not hold. It prints `ok` or `FAIL` per scenario and exits `1` on any `FAIL`. It takes about twenty seconds, eleven of them in `hung-cancel`.
+It runs nine cases: `finished`, `lingering-handle`, `tool-calls`, `cancels`, `model-error`, `hung-cancel`, `invalid-input` (the `finished` scenario with `--timeout abc`), `run-error` and `unknown-status`. It compares each result with what a workflow author relies on: the exit code, the step outputs, the SDK calls in order, lines the log must or must not hold, and text `step-summary.md` must hold. It prints `ok` or `FAIL` per case and exits `1` on any `FAIL`. It takes about twenty seconds, eleven of them in `hung-cancel`.
 
 When you add a scenario to `sdk-stub.mjs`, add its expectations to `CASES` in `check.mjs`.
 
