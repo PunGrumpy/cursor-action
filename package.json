@@ -18,9 +18,13 @@
     "type": "git",
     "url": "git+https://github.com/PunGrumpy/cursor-action.git"
   },
+  "files": [
+    "dist",
+    "action.yml",
+    "CHANGELOG.md"
+  ],
   "type": "module",
   "main": "dist/index.mjs",
-  "module": "src/index.ts",
   "publishConfig": {
     "access": "public",
     "registry": "https://registry.npmjs.org/"
