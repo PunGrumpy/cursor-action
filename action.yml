@@ -97,7 +97,7 @@ runs:
       run: |
         set -euo pipefail
         cd "$GITHUB_ACTION_PATH"
-        npm ci --omit=dev --no-audit --no-fund
+        npm ci --omit=dev --ignore-scripts --no-audit --no-fund
     - name: Run Cursor Agent
       id: agent
       shell: bash

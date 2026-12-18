@@ -18,7 +18,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      actions: write
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -37,7 +36,7 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-bun-
       - name: Install dependencies
-        run: bun install
+        run: bun install --frozen-lockfile
       - name: Typecheck
         run: bun run typecheck
       # Until now the formatter and the linter ran only in the pre-commit hook,
@@ -69,8 +68,8 @@ jobs:
         name: Install Bun
       - name: Install dependencies
         run: |
-          bun install
-          bun install --cwd docs
+          bun install --frozen-lockfile
+          bun install --cwd docs --frozen-lockfile
       # action.yml is the only place inputs and outputs are described. If this
       # step changes a file, the documentation had drifted from the manifest.
       - name: Verify the reference matches action.yml
@@ -115,15 +114,14 @@ jobs:
         with:
           node-version: "24"
       - name: Install runtime dependencies
-        run: npm ci --omit=dev --no-audit --no-fund
+        run: npm ci --omit=dev --ignore-scripts --no-audit --no-fund
       - name: Reach the Cursor API with an invalid key
         shell: bash
         env:
           "INPUT_API-KEY": "invalid-key-used-to-probe-the-transport"
           INPUT_PROMPT: "Say nothing."
           INPUT_TIMEOUT: "60"
-          # Stay out of the checkout so this repo's own .cursor/ config and
-          # hooks cannot influence the run.
+          # The probe needs no repository, so it runs in an empty directory.
           "INPUT_WORKING-DIRECTORY": ${{ runner.temp }}
         run: |
           set +e
@@ -142,6 +140,11 @@ jobs:
           fi
 
           echo "Reached the Cursor API and was rejected at authentication, as expected."
+      # The step above stops at authentication. This one runs the committed
+      # bundle to a result with a scripted stand-in for @cursor/sdk and checks
+      # the outputs, the log, and the exit code a workflow reads.
+      - name: Drive the built action with a stubbed SDK
+        run: node .agents/skills/verify-cursor-action/scripts/check.mjs
 
   # Spends a real agent run, so it needs a CURSOR_API_KEY on a paid plan and is
   # never triggered automatically. Run it from the Actions tab before a release.
@@ -170,8 +173,7 @@ jobs:
           api-key: ${{ secrets.CURSOR_API_KEY }}
           prompt: "Say 'smoke test passed' and nothing else."
           model: ${{ inputs.model }}
-          # Run outside the checkout so this repo's own .cursor/ config and
-          # hooks cannot influence the headless run.
+          # The prompt needs no repository, so the agent runs in an empty directory.
           working-directory: ${{ runner.temp }}
           permissions: "read-only"
           timeout: "60"
