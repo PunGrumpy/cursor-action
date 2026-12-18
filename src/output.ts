@@ -1,18 +1,16 @@
+import { stripVTControlCharacters } from "node:util";
+
 import { setOutput, setSecret, summary } from "@actions/core";
 
 import type { ActionOutputs, AgentResult } from "./types";
 
 /**
  * The SDK returns the final assistant message as plain text. Only whitespace
- * and stray terminal colour codes are removed; a JSON-shaped answer is
+ * and stray terminal control sequences are removed; a JSON-shaped answer is
  * published as-is so callers can parse the whole object.
  */
 const parseSummary = (stdout: string): string =>
-  stdout.trim().replaceAll(
-    // eslint-disable-next-line no-control-regex
-    /\u001B\[[0-9;]*[mGKHF]/gu,
-    ""
-  );
+  stripVTControlCharacters(stdout).trim();
 
 const buildSummaryTableRows = (result: AgentResult): string[][] => {
   const status =
@@ -81,7 +79,7 @@ const writeJobSummary = async (
       ...tableRows,
     ])
     .addHeading("Agent Response", 3)
-    .addRaw(text ? fenced(text) : "_No output was produced._");
+    .addRaw(text ? fenced(text) : "\n_No output was produced._\n");
 
   const errText = result.stderr.trim();
   if (errText) {
