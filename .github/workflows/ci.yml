@@ -142,6 +142,11 @@ jobs:
           fi
 
           echo "Reached the Cursor API and was rejected at authentication, as expected."
+      # The step above stops at authentication. This one runs the committed
+      # bundle to a result with a scripted stand-in for @cursor/sdk and checks
+      # the outputs, the log, and the exit code a workflow reads.
+      - name: Drive the built action with a stubbed SDK
+        run: node .agents/skills/verify-cursor-action/scripts/check.mjs
 
   # Spends a real agent run, so it needs a CURSOR_API_KEY on a paid plan and is
   # never triggered automatically. Run it from the Actions tab before a release.
