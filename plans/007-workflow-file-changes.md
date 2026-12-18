@@ -2,7 +2,7 @@
 
 > **Executor instructions**: Follow this plan step by step. Run every verification command and confirm the expected result before moving to the next step. If anything in the "STOP conditions" section occurs, stop and report. Do not improvise. When done, update the status row for this plan in `plans/README.md`, unless a reviewer dispatched you and told you they maintain the index.
 >
-> **Drift check (run first)**: `git diff --stat 4b603c1..HEAD -- .github/workflows/ci.yml action.yml README.md docs/content/behaviour.mdx` If any in-scope file changed since this plan was written, compare the "Current state" excerpts against the live code before proceeding. On a mismatch, treat it as a STOP condition. Expected differences that are not a mismatch: Plan 003 rewrites the Isolation section and list item 2 of `docs/content/behaviour.mdx`, and Plan 006 adds a list item 8 to it. Neither touches the sentence this plan edits.
+> **Drift check (run first)**: `git diff --stat a659233..HEAD -- .github/workflows/ci.yml action.yml README.md docs/content/behaviour.mdx` If any in-scope file changed since this plan was refreshed, compare the "Current state" excerpts against the live code before proceeding. On a mismatch, treat it as a STOP condition. Expected differences that are not a mismatch: other plans of the third run change the `exit-code` description in `action.yml`, the reference table and the "Work on the documentation site" section of `README.md`, and list item 5 and the end of `docs/content/behaviour.mdx`. None touches a line this plan edits.
 
 ## Status
 
@@ -11,8 +11,8 @@
 - **Risk**: LOW
 - **Depends on**: `plans/005-drive-built-action-in-ci.md` (Step 3 runs its `check.mjs`). Steps 1 and 2 depend on nothing.
 - **Category**: dx
-- **Planned at**: commit `4b603c1`, 2026-11-29
-- **Blocked on**: credentials. Every step edits `.github/workflows/ci.yml`. GitHub refuses a commit that touches a workflow file from a token without the `workflow` scope, and the `gh` token on the machine that ran Plans 002 to 006 had only `admin:public_key`, `gist`, `read:org` and `repo`. Run `gh auth refresh -h github.com -s workflow` first, or push over SSH.
+- **Planned at**: commit `4b603c1`, 2026-11-29. Refreshed at commit `a659233`, 2026-12-18: every excerpt and line number below was checked against that commit and still holds.
+- **Unblocked**: the plan waited for a token with the `workflow` scope. `gh auth status` on 2026-12-18 lists `workflow` among the token's scopes.
 
 ## Why this matters
 
