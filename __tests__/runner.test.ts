@@ -333,6 +333,25 @@ describe("runAgent", () => {
     );
   });
 
+  it("fails the step when the run ends in a status it does not know", async () => {
+    mockAgentSend.mockResolvedValue({
+      cancel: mockRunCancel,
+      stream: mockStreamSuccess,
+      supports: (op: string) => op === "cancel",
+      wait: () =>
+        Promise.resolve({ id: "run-test", result: "", status: "expired" }),
+    });
+
+    const result = await runAgent(baseInputs);
+
+    expect(result.exitCode).toBe(1);
+    expect(result.status).toBe("expired");
+    expect(result.stderr).toContain("expired");
+    expect(mockWarning).toHaveBeenCalledWith(
+      expect.stringContaining("expired")
+    );
+  });
+
   it("captures usage and duration from run.wait()", async () => {
     mockAgentSend.mockResolvedValue({
       cancel: mockRunCancel,
