@@ -81,7 +81,7 @@ const writeJobSummary = async (
       ...tableRows,
     ])
     .addHeading("Agent Response", 3)
-    .addRaw(text ? fenced(text) : "_No output was produced._");
+    .addRaw(text ? fenced(text) : "\n_No output was produced._\n");
 
   const errText = result.stderr.trim();
   if (errText) {
