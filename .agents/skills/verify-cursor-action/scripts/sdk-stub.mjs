@@ -55,6 +55,11 @@ const finishedRun = (stream = [answerEvent]) => {
   };
 };
 
+const endedRun = (result) => ({
+  ...finishedRun([]),
+  wait: () => Promise.resolve({ id: "run-stub", ...result }),
+});
+
 const lingeringRun = () => {
   // Stands in for a socket or child process the SDK never closes.
   setInterval(() => null, 1000);
@@ -113,7 +118,10 @@ const runs = {
   "hung-cancel": () => unresponsiveRun(pending),
   "ignores-cancel": () => unresponsiveRun(() => Promise.resolve()),
   "lingering-handle": lingeringRun,
+  "run-error": () =>
+    endedRun({ error: { message: "stub failure" }, status: "error" }),
   "tool-calls": () => finishedRun(toolCallEvents),
+  "unknown-status": () => endedRun({ status: "expired" }),
 };
 
 const createAgent = () => {

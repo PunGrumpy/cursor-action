@@ -38,4 +38,17 @@ describe("getInputs timeout limits", () => {
     setupTimeout("2147483");
     expect(getInputs().timeout).toBe(2_147_483);
   });
+
+  it.each(["300.9", "1e3", "0x10", "0b11", "+300", "-5", "5 minutes"])(
+    "rejects timeout %s, which is not a whole number of seconds",
+    (value) => {
+      setupTimeout(value);
+      expect(() => getInputs()).toThrow(/Invalid 'timeout'/u);
+    }
+  );
+
+  it("accepts a timeout with leading zeros", () => {
+    setupTimeout("060");
+    expect(getInputs().timeout).toBe(60);
+  });
 });

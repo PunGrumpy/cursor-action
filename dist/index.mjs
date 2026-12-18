@@ -1,5 +1,6 @@
 import { EOL } from "node:os";
 import { endGroup, getInput, info, setFailed, setOutput, setSecret, startGroup, summary, warning } from "@actions/core";
+import { stripVTControlCharacters } from "node:util";
 import path from "node:path";
 import { setTimeout as setTimeout$1 } from "node:timers/promises";
 import { Agent, Cursor } from "@cursor/sdk";
@@ -109,6 +110,7 @@ const VALID_PERMISSIONS = [
 ];
 /** Longest delay Node's timers accept; the runner skips the deadline beyond it. */
 const MAX_TIMER_MS$1 = 2147483647;
+const WHOLE_NUMBER = /^\d+$/u;
 /** The variable `@actions/core` reads for the `api-key` input. */
 const API_KEY_ENV = "INPUT_API-KEY";
 const getInputs = () => {
@@ -123,7 +125,7 @@ const getInputs = () => {
 	const timeoutRaw = getInput("timeout", { required: false }) || "300";
 	if (cursorVersion && cursorVersion !== "latest") warning("The 'cursor-version' input is deprecated. The Action now uses the official @cursor/sdk which automatically manages the agent version.");
 	if (!VALID_PERMISSIONS.includes(permissionsRaw)) throw new Error(`Invalid 'permissions' value: '${permissionsRaw}'. Must be one of: ${VALID_PERMISSIONS.join(", ")}`);
-	const timeout = Math.trunc(Number(timeoutRaw));
+	const timeout = WHOLE_NUMBER.test(timeoutRaw) ? Number(timeoutRaw) : NaN;
 	if (!Number.isFinite(timeout) || timeout <= 0 || timeout * 1e3 > MAX_TIMER_MS$1) throw new Error(`Invalid 'timeout' value: '${timeoutRaw}'. Must be a positive integer (seconds) of at most ${Math.floor(MAX_TIMER_MS$1 / 1e3)}.`);
 	if (timeout > 3600) warning(`Timeout is set to ${timeout}s (${Math.round(timeout / 60)}min). This is unusually long. Consider if your prompt can be shortened.`);
 	if (!prompt.trim()) throw new Error("The 'prompt' input cannot be empty.");
@@ -141,10 +143,10 @@ const getInputs = () => {
 //#region src/output.ts
 /**
 * The SDK returns the final assistant message as plain text. Only whitespace
-* and stray terminal colour codes are removed; a JSON-shaped answer is
+* and stray terminal control sequences are removed; a JSON-shaped answer is
 * published as-is so callers can parse the whole object.
 */
-const parseSummary = (stdout) => stdout.trim().replaceAll(/\u001B\[[0-9;]*[mGKHF]/gu, "");
+const parseSummary = (stdout) => stripVTControlCharacters(stdout).trim();
 const buildSummaryTableRows = (result) => {
 	const rows = [["Status", result.exitCode === 0 ? "✅ Success" : `❌ Failed (exit ${result.exitCode})`], ["Exit Code", String(result.exitCode)]];
 	if (result.status) rows.push(["Agent Status", result.status]);
@@ -172,7 +174,7 @@ const writeJobSummary = async (text, result) => {
 	}, {
 		data: "Value",
 		header: true
-	}], ...tableRows]).addHeading("Agent Response", 3).addRaw(text ? fenced(text) : "_No output was produced._");
+	}], ...tableRows]).addHeading("Agent Response", 3).addRaw(text ? fenced(text) : "\n_No output was produced._\n");
 	const errText = result.stderr.trim();
 	if (errText) await summary.addHeading("Agent Error (stderr)", 3).addRaw(fenced(`${errText.slice(0, 2e4)}${errText.length > 2e4 ? "\n… (truncated)" : ""}`));
 	const models = result.availableModels?.trim();
