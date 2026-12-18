@@ -85,6 +85,22 @@ const CASES = [
     outputs: {},
     scenario: "finished",
   },
+  {
+    absent: ["Models this API key can use"],
+    events: ["create", "send", "dispose"],
+    exitCode: 1,
+    log: ["::warning::Agent execution failed: stub failure"],
+    outputs: { "exit-code": "1", status: "error" },
+    scenario: "run-error",
+    summary: ["❌ Failed (exit 1)", "Agent Error (stderr)", "stub failure"],
+  },
+  {
+    events: ["create", "send", "dispose"],
+    exitCode: 1,
+    log: ["Agent run ended with status 'expired'."],
+    outputs: { "exit-code": "1", status: "expired" },
+    scenario: "unknown-status",
+  },
 ];
 
 const atMs = (result, name) =>
