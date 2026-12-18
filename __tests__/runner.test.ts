@@ -110,6 +110,16 @@ const neverEndingStream = () => ({
   }),
 });
 
+/** Fails only after 1.1s so a 1s action timeout can fire first. */
+const failsAfter1100ms = () => ({
+  [Symbol.asyncIterator]: () => ({
+    next: async (): Promise<IteratorResult<unknown>> => {
+      await Bun.sleep(1100);
+      throw new Error("connection reset");
+    },
+  }),
+});
+
 const catalog = [
   {
     displayName: "Grok 4.7",
@@ -466,6 +476,45 @@ describe("runAgent", () => {
     expect(result.status).toBe("cancelled");
     expect(result.stderr).toContain("timed out");
     expect(mockDispose).toHaveBeenCalledTimes(1);
+  }, 5000);
+
+  it("does not mention a cancel request when the run cannot be cancelled", async () => {
+    mockAgentSend.mockResolvedValue({
+      cancel: mockRunCancel,
+      stream: neverEndingStream,
+      supports: () => false,
+      wait: () => pending(),
+    });
+
+    const result = await runAgent(
+      { ...baseInputs, timeout: 1 },
+      { cancelGraceMs: 200, disposeTimeoutMs: 200 }
+    );
+
+    expect(mockRunCancel).not.toHaveBeenCalled();
+    expect(result.exitCode).toBe(1);
+    expect(result.status).toBe("cancelled");
+    expect(result.stderr).toContain("timed out");
+    expect(result.stderr).not.toContain("cancel request");
+  }, 5000);
+
+  it("keeps the error of a run that fails after its deadline", async () => {
+    mockAgentSend.mockResolvedValue({
+      cancel: mockRunCancel,
+      stream: failsAfter1100ms,
+      supports: (op: string) => op === "cancel",
+      wait: () => pending(),
+    });
+
+    const result = await runAgent(
+      { ...baseInputs, timeout: 1 },
+      { cancelGraceMs: 1000, disposeTimeoutMs: 200 }
+    );
+
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain("connection reset");
+    expect(result.stderr).toContain("timed out");
+    expect(result.stderr).not.toContain("did not stop");
   }, 5000);
 
   it("waits at most one grace period after the deadline when cancel hangs", async () => {
