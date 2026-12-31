@@ -33,7 +33,7 @@ assignees: ""
 **Environment (please complete the following information):**
 
 - Runner: [e.g. `ubuntu-latest`, self-hosted Linux, `macos-15`]
-- Model input: [e.g. `default`, `composer-2`]
+- Model input: [e.g. `composer-2.5`, `grok-4.7`]
 - Other inputs that differ from the defaults: [e.g. `working-directory`, `timeout`]
 
 **Additional context** Anything else that helps explain the problem, such as whether it worked on an earlier version.
