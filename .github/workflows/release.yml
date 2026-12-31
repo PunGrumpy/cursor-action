@@ -28,11 +28,11 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v6
         with:
+          # Keep the npm that Node 24 bundles. It is new enough for trusted
+          # publishing, and npm 12 makes changesets 2 publish a released
+          # version again.
           node-version: "24"
           registry-url: "https://registry.npmjs.org"
-      # Ensure npm 11.5.1 or later is installed
-      - name: Update npm
-        run: npm install -g npm@latest
       - uses: oven-sh/setup-bun@v2
         name: Install Bun
       - uses: actions/cache@v5
